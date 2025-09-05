@@ -15,16 +15,17 @@ if ($search !== "") {
     $params[':s'] = "%$search%";
 }
 
+// Count posts
 $countStmt = $pdo->prepare("SELECT COUNT(*) FROM posts $where");
 $countStmt->execute($params);
 $totalPosts = $countStmt->fetchColumn();
 $totalPages = ceil($totalPosts / $limit);
 
+// Get posts with pagination
 $sql = "SELECT posts.*, users.username FROM posts 
         JOIN users ON posts.user_id = users.id
         $where ORDER BY created_at DESC LIMIT :limit OFFSET :offset";
 $stmt = $pdo->prepare($sql);
-
 foreach ($params as $k => $v) {
     $stmt->bindValue($k, $v);
 }
@@ -45,7 +46,7 @@ $posts = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <h5 class="card-title"><?= htmlspecialchars($post['title']) ?></h5>
     <p class="card-text"><?= nl2br(htmlspecialchars(substr($post['content'],0,200))) ?>...</p>
     <small class="text-muted">By <?= htmlspecialchars($post['username']) ?> on <?= $post['created_at'] ?></small><br>
-    <?php if (isset($_SESSION['user_id']) && $_SESSION['user_id'] == $post['user_id']): ?>
+    <?php if (isset($_SESSION['role']) && ($_SESSION['role'] === 'admin' || $_SESSION['user_id'] == $post['user_id'])): ?>
       <a href="edit.php?id=<?= $post['id'] ?>" class="btn btn-sm btn-warning">Edit</a>
       <a href="delete.php?id=<?= $post['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this post?')">Delete</a>
     <?php endif; ?>

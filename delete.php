@@ -1,32 +1,43 @@
 <?php
-require "config.php";
+require 'config.php';
+session_start();
 
+// CSRF check (must include csrf.php helpers)
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_check($_POST['csrf'] ?? '')) {
+    http_response_code(400);
+    exit("Invalid request.");
+}
+
+// Ensure user is logged in
 if (!isset($_SESSION['user_id'])) {
-    die("⚠ Please <a href='login.php'>login</a> to delete posts.");
+    header("Location: login.php?error=login_required");
+    exit;
 }
 
-$id = $_GET['id'] ?? null;
-if (!$id) {
-    die("Invalid post ID.");
+$id = $_POST['id'] ?? null;
+if (!$id || !ctype_digit($id)) {
+    exit("Invalid post ID.");
 }
 
-// Fetch post
-$stmt = $pdo->prepare("SELECT * FROM posts WHERE id=:id");
-$stmt->execute([":id" => $id]);
+// Fetch post and check ownership
+$stmt = $pdo->prepare("SELECT id, user_id FROM posts WHERE id = :id");
+$stmt->execute([':id' => $id]);
 $post = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$post) {
-    die("Post not found.");
+    exit("Post not found.");
 }
 
-// Role check (only admin or post owner can delete)
-if ($_SESSION['role'] !== 'admin' && $_SESSION['user_id'] != $post['user_id']) {
-    die("Access denied.");
+// Check if logged-in user owns this post
+if ($post['user_id'] != $_SESSION['user_id']) {
+    http_response_code(403);
+    exit("You are not allowed to delete this post.");
 }
 
-// Delete post
-$stmt = $pdo->prepare("DELETE FROM posts WHERE id=:id");
-$stmt->execute([":id" => $id]);
+// Perform delete
+$stmt = $pdo->prepare("DELETE FROM posts WHERE id = :id");
+$stmt->execute([':id' => $id]);
 
+// Redirect after delete
 header("Location: index.php?msg=Post+deleted");
 exit;

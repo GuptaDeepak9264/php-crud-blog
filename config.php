@@ -1,28 +1,49 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    session_start([
+        'cookie_httponly' => true,
+        'cookie_secure'   => isset($_SERVER['HTTPS']), // only over HTTPS
+        'cookie_samesite' => 'Strict'
+    ]);
 }
 
 $host = "localhost";
 $dbname = "blog_crud"; // same as schema.sql
-$username = "root";    // change if needed
-$password = "";        // change if needed
+$dbuser = "root";      // change for production
+$dbpass = "";          // change for production
 
 try {
     $pdo = new PDO(
-        "mysql:host=$host;dbname=$dbname;charset=utf8",
-        $username,
-        $password
+        "mysql:host=$host;dbname=$dbname;charset=utf8mb4",
+        $dbuser,
+        $dbpass,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false
+        ]
     );
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die("⚠ Database connection failed: " . $e->getMessage());
+    error_log("Database connection failed: " . $e->getMessage());
+    die("⚠ Unable to connect to database.");
 }
 
-// Access control helper
+// Role-based access control
 function requireRole($roles = []) {
     if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], $roles)) {
+        header("HTTP/1.1 403 Forbidden");
         die("Access denied.");
     }
+}
+
+// Optional: CSRF helpers
+function csrf_token() {
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+function csrf_check($token) {
+    return isset($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $token);
 }
 ?>
